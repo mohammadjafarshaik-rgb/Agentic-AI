@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent System — Control Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060a12;
+    --surface: #0d1420;
+    --surface2: #111926;
+    --border: #1e2d44;
+    --border2: #243550;
+    --accent: #00d4ff;
+    --accent2: #0099cc;
+    --green: #00e5a0;
+    --red: #ff4466;
+    --yellow: #ffcc00;
+    --purple: #9b5de5;
+    --text: #c8d8f0;
+    --text-dim: #5a7090;
+    --text-bright: #e8f4ff;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'Space Grotesk', sans-serif;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(6,10,18,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-bright);
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--green);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.8); }
+  }
+
+  .ts {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+
+  /* Main layout */
+  main {
+    position: relative;
+    z-index: 1;
+    padding: 28px 32px;
+    max-width: 1600px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto auto auto auto;
+    gap: 20px;
+  }
+
+  /* Section label */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .card:hover {
+    border-color: var(--border2);
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .card:hover::before { opacity: 0.4; }
+
+  /* Span helpers */
+  .col-span-3 { grid-column: span 3; }
+  .col-span-2 { grid-column: span 2; }
+  .col-span-1 { grid-column: span 1; }
+
+  /* Agent grid */
+  .agents-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+    grid-column: span 3;
+  }
+
+  .agent-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .agent-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--agent-color, var(--accent));
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .agent-card:hover::after { opacity: 0.06; }
+
+  .agent-card.active {
+    border-color: var(--agent-color, var(--accent));
+    box-shadow: 0 0 16px rgba(0,212,255,0.12);
+  }
+
+  .agent-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .agent-name {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-bright);
+    margin-bottom: 6px;
+  }
+
+  .agent-status {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    display: inline-block;
+  }
+
+  .agent-status.idle { color: var(--green); background: rgba(0,229,160,0.1); }
+  .agent-status.busy { color: var(--yellow); background: rgba(255,204,0,0.1); }
+  .agent-status.error { color: var(--red); background: rgba(255,68,102,0.1); }
+
+  /* Message Bus Live Feed */
+  .feed-container {
+    height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+
+  .feed-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--surface2);
+    border-left: 2px solid transparent;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    animation: slide-in 0.3s ease;
+  }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .feed-entry.query { border-left-color: var(--accent); }
+  .feed-entry.result { border-left-color: var(--green); }
+  .feed-entry.error { border-left-color: var(--red); }
+  .feed-entry.status { border-left-color: var(--yellow); }
+  .feed-entry.task { border-left-color: var(--purple); }
+
+  .feed-time { color: var(--text-dim); min-width: 55px; }
+  .feed-route { color: var(--text-bright); font-weight: 600; }
+  .feed-detail { color: var(--text-dim); flex: 1; }
+  .feed-type {
+    font-size: 0.58rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .feed-type.query { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .feed-type.result { background: rgba(0,229,160,0.15); color: var(--green); }
+  .feed-type.error { background: rgba(255,68,102,0.15); color: var(--red); }
+  .feed-type.status { background: rgba(255,204,0,0.15); color: var(--yellow); }
+  .feed-type.task { background: rgba(155,93,229,0.15); color: var(--purple); }
+
+  /* Intent chart */
+  .intent-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .intent-row { display: flex; align-items: center; gap: 10px; }
+  .intent-label { font-size: 0.72rem; color: var(--text-dim); min-width: 110px; }
+  .intent-bar-bg {
+    flex: 1; height: 6px; background: var(--surface2); border-radius: 10px; overflow: hidden;
+  }
+  .intent-bar-fill {
+    height: 100%; border-radius: 10px;
+    background: linear-gradient(90deg, var(--bar-color, var(--accent)), var(--bar-color2, var(--accent2)));
+    transition: width 1.5s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+  .intent-count { font-family: var(--mono); font-size: 0.65rem; color: var(--text); min-width: 24px; text-align: right; }
+
+  /* Chat simulation */
+  .chat-box {
+    height: 240px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+
+  .chat-msg {
+    display: flex;
+    gap: 10px;
+    animation: fade-up 0.4s ease;
+  }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .chat-msg.user { flex-direction: row-reverse; }
+
+  .chat-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+
+  .chat-msg.user .chat-avatar { background: rgba(0,212,255,0.2); }
+  .chat-msg.bot .chat-avatar { background: rgba(155,93,229,0.2); }
+
+  .chat-bubble {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .chat-msg.user .chat-bubble {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 12px 2px 12px 12px;
+  }
+
+  .chat-msg.bot .chat-bubble {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 2px 12px 12px 12px;
+  }
+
+  /* Chat input */
+  .chat-input-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text-bright);
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--text-dim); }
+
+  .chat-send {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    font-family: var(--sans);
+  }
+
+  .chat-send:hover { opacity: 0.88; transform: scale(1.02); }
+  .chat-send:active { transform: scale(0.97); }
+
+  /* Metrics row */
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+  }
+
+  .metric-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--text-bright);
+    line-height: 1;
+    margin: 4px 0;
+  }
+
+  .metric-delta {
+    font-size: 0.7rem;
+    color: var(--green);
+    font-family: var(--mono);
+  }
+
+  .metric-delta.down { color: var(--red); }
+
+  /* Metrics grid row */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    grid-column: span 3;
+  }
+
+  /* Connectivity monitor */
+  .endpoint-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.78rem;
+  }
+
+  .endpoint-row:last-child { border-bottom: none; }
+
+  .ep-name { color: var(--text-bright); font-weight: 500; }
+  .ep-url { font-family: var(--mono); font-size: 0.65rem; color: var(--text-dim); }
+
+  .ep-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+  }
+
+  .ep-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .ep-dot.up { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .ep-dot.down { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .ep-dot.checking { background: var(--yellow); animation: pulse-dot 1s ease-in-out infinite; }
+
+  .ep-latency { color: var(--text-dim); font-size: 0.65rem; }
+
+  /* Workflow Timeline */
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+
+  .tl-step {
+    display: flex;
+    gap: 14px;
+    position: relative;
+    padding-bottom: 16px;
+  }
+
+  .tl-step:last-child { padding-bottom: 0; }
+
+  .tl-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 28px;
+    flex-shrink: 0;
+  }
+
+  .tl-dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    background: var(--surface2);
+    flex-shrink: 0;
+    transition: all 0.3s;
+    position: relative;
+    z-index: 1;
+  }
+
+  .tl-dot.done { border-color: var(--green); background: rgba(0,229,160,0.1); }
+  .tl-dot.active { border-color: var(--accent); background: rgba(0,212,255,0.1); animation: tl-pulse 1.5s ease-in-out infinite; }
+  .tl-dot.pending { border-color: var(--border); opacity: 0.5; }
+
+  @keyframes tl-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,212,255,0.3); }
+    50% { box-shadow: 0 0 0 6px rgba(0,212,255,0); }
+  }
+
+  .tl-line {
+    flex: 1;
+    width: 2px;
+    background: var(--border);
+    margin: 2px 0;
+    position: relative;
+  }
+
+  .tl-line.done { background: var(--green); opacity: 0.5; }
+
+  .tl-content { flex: 1; padding-top: 4px; }
+  .tl-title { font-size: 0.8rem; font-weight: 600; color: var(--text-bright); margin-bottom: 2px; }
+  .tl-desc { font-size: 0.7rem; color: var(--text-dim); }
+  .tl-time { font-family: var(--mono); font-size: 0.62rem; color: var(--text-dim); margin-top: 2px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  /* Typing indicator */
+  .typing {
+    display: flex; gap: 4px; align-items: center; padding: 10px 14px;
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 2px 12px 12px 12px;
+    width: fit-content;
+  }
+
+  .typing span {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--text-dim);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+  }
+
+  /* Card title */
+  .card-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-bright);
+    letter-spacing: 0.03em;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-title span { font-size: 0.65rem; color: var(--text-dim); font-weight: 400; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    Multi-Agent System
+  </div>
+  <div class="header-right">
+    <div class="status-badge">
+      <div class="status-dot"></div>
+      ALL SYSTEMS OPERATIONAL
+    </div>
+    <div class="ts" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Agent Cards Row -->
+  <div class="agents-grid" id="agentsGrid"></div>
+
+  <!-- Metrics Row -->
+  <div class="metrics-row" id="metricsRow"></div>
+
+  <!-- Message Bus Feed (col-span-2) -->
+  <div class="card col-span-2">
+    <div class="card-title">
+      📡 Message Bus — Live Feed
+      <span id="msgCount">0 messages</span>
+    </div>
+    <div class="section-label">Real-time inter-agent communication</div>
+    <div class="feed-container" id="feedContainer"></div>
+  </div>
+
+  <!-- Connectivity Monitor (col-span-1) -->
+  <div class="card col-span-1">
+    <div class="card-title">🌐 Connectivity Monitor</div>
+    <div class="section-label">Endpoint health</div>
+    <div id="endpointList"></div>
+  </div>
+
+  <!-- Chat Simulator (col-span-2) -->
+  <div class="card col-span-2">
+    <div class="card-title">💬 Webex Agent — Customer Interface</div>
+    <div class="chat-box" id="chatBox"></div>
+    <div class="chat-input-row">
+      <input type="text" class="chat-input" id="chatInput" placeholder="Send a message to the multi-agent system...">
+      <button class="chat-send" onclick="sendChatMessage()">Send →</button>
+    </div>
+  </div>
+
+  <!-- Workflow Timeline -->
+  <div class="card col-span-1">
+    <div class="card-title">⚡ Active Workflow</div>
+    <div class="section-label">Last triggered pipeline</div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+
+  <!-- Intent distribution -->
+  <div class="card col-span-1">
+    <div class="card-title">🧠 Intent Distribution <span>Last 100 queries</span></div>
+    <div class="intent-bars" id="intentBars"></div>
+  </div>
+
+  <!-- Jenkins Jobs -->
+  <div class="card col-span-2">
+    <div class="card-title">🔧 CI/CD Pipeline Status</div>
+    <div id="jenkinsList"></div>
+  </div>
+
+</main>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+
+const AGENTS = [
+  { name: "Orchestration", icon: "🧠", color: "#00d4ff",  status: "idle",  role: "Routes queries & coordinates" },
+  { name: "Webex",         icon: "💬", color: "#9b5de5",  status: "idle",  role: "Customer interface & messaging" },
+  { name: "Database",      icon: "🗄️", color: "#00e5a0",  status: "idle",  role: "Logs, configs, profiles" },
+  { name: "GitHub",        icon: "🐙", color: "#f78166",  status: "idle",  role: "Code, configs, PRs" },
+  { name: "Jenkins",       icon: "🔧", color: "#ffcc00",  status: "idle",  role: "Builds & log analysis" },
+  { name: "Test",          icon: "🧪", color: "#ff4466",  status: "idle",  role: "Docker, nodes, files" },
+  { name: "Connectivity",  icon: "🌐", color: "#5de5d9",  status: "idle",  role: "24/7 health monitoring" },
+];
+
+const INTENTS = [
+  { label: "Health Check",     count: 34, color: "#00e5a0", color2: "#00b380" },
+  { label: "Debug / Errors",   count: 28, color: "#ff4466", color2: "#cc1133" },
+  { label: "Code Review",      count: 19, color: "#9b5de5", color2: "#7a3ab8" },
+  { label: "Infra Check",      count: 12, color: "#00d4ff", color2: "#0099cc" },
+  { label: "Deploy",           count: 7,  color: "#ffcc00", color2: "#cc9900" },
+  { label: "Escalate SME",     count: 0,  color: "#ff9944", color2: "#cc6600" },
+];
+
+const METRICS = [
+  { label: "Messages Today",  value: "1,284", delta: "+12% ↑" },
+  { label: "Avg Response",    value: "0.8s",  delta: "-18% ↑" },
+  { label: "Active Sessions", value: "23",    delta: "+3" },
+  { label: "Uptime",          value: "99.9%", delta: "↑ 30d" },
+  { label: "Escalations",     value: "2",     delta: "−1 ↓", deltaClass: "down" },
+];
+
+const ENDPOINTS = [
+  { name: "App Server",    url: "https://app.example.com",     status: "up",    latency: "42ms" },
+  { name: "API Gateway",   url: "https://api.example.com",     status: "up",    latency: "18ms" },
+  { name: "GitHub",        url: "https://api.github.com",      status: "up",    latency: "65ms" },
+  { name: "Jenkins CI",    url: "http://jenkins.internal",     status: "up",    latency: "11ms" },
+  { name: "Postgres DB",   url: "postgres://db.internal:5432", status: "up",    latency: "3ms" },
+];
+
+const JENKINS_JOBS = [
+  { name: "main-pipeline",      last: "#142", status: "SUCCESS", duration: "3m 12s", ago: "8m ago" },
+  { name: "deploy-production",  last: "#41",  status: "SUCCESS", duration: "5m 48s", ago: "2h ago" },
+  { name: "integration-tests",  last: "#88",  status: "FAILURE", duration: "1m 05s", ago: "22m ago" },
+  { name: "nightly-regression",  last: "#14", status: "SUCCESS", duration: "14m 02s", ago: "6h ago" },
+];
+
+const BOT_RESPONSES = {
+  health: "✅ **Health Check Complete** — All 5 endpoints are responding. Avg latency: 28ms. No degradations detected.",
+  error:  "🔍 I've pulled the last 20 CI logs. Found 3 issues in `integration-tests #88`: `AssertionError: expected 200 got 502`. I've re-queued the build. ETA: ~4 mins.",
+  deploy: "🚀 **Deploy Pipeline Triggered** — Lint check passed, no uncommitted changes. `deploy-production #42` is now queued on Jenkins.",
+  review: "🧹 **Code Review** — Lint: ✅ clean. Last commit: `Fix retry logic in connectivity agent` by dev1 (15 min ago). 2 open PRs need attention.",
+  help:   "I'm here to help! I can: check system health, investigate errors, trigger deployments, run code reviews, or connect you with an SME. What would you like?",
+  docker: "🐳 **Docker Status** — 4 containers running: `app:latest`, `postgres:15`, `redis:7`, `nginx:stable`. All healthy.",
+  default:"I've received your message and I'm coordinating with our internal agents (Orchestration → Database → GitHub). I'll have a full response in a moment.",
+};
+
+// ── Render ────────────────────────────────────────────────────────────────────
+
+function renderAgents() {
+  const grid = document.getElementById('agentsGrid');
+  grid.innerHTML = AGENTS.map((a, i) => `
+    <div class="agent-card" id="agent-${i}" style="--agent-color: ${a.color}" title="${a.role}"
+         onclick="activateAgent(${i})">
+      <span class="agent-icon">${a.icon}</span>
+      <div class="agent-name">${a.name}</div>
+      <div class="agent-status ${a.status}" id="agent-status-${i}">${a.status}</div>
+    </div>
+  `).join('');
+}
+
+function renderMetrics() {
+  const row = document.getElementById('metricsRow');
+  row.innerHTML = METRICS.map(m => `
+    <div class="metric-card">
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-value">${m.value}</div>
+      <div class="metric-delta ${m.deltaClass || ''}">${m.delta}</div>
+    </div>
+  `).join('');
+}
+
+function renderIntentBars() {
+  const max = Math.max(...INTENTS.map(i => i.count));
+  document.getElementById('intentBars').innerHTML = INTENTS.map(i => `
+    <div class="intent-row">
+      <div class="intent-label">${i.label}</div>
+      <div class="intent-bar-bg">
+        <div class="intent-bar-fill" style="--bar-color: ${i.color}; --bar-color2: ${i.color2}; width: ${(i.count/max)*100}%"></div>
+      </div>
+      <div class="intent-count">${i.count}</div>
+    </div>
+  `).join('');
+}
+
+function renderEndpoints() {
+  document.getElementById('endpointList').innerHTML = ENDPOINTS.map(ep => `
+    <div class="endpoint-row">
+      <div>
+        <div class="ep-name">${ep.name}</div>
+        <div class="ep-url">${ep.url}</div>
+      </div>
+      <div class="ep-status">
+        <div class="ep-dot ${ep.status}"></div>
+        <span style="color: ${ep.status === 'up' ? 'var(--green)' : 'var(--red)'}">
+          ${ep.status.toUpperCase()}
+        </span>
+        <span class="ep-latency">${ep.latency}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderJenkins() {
+  const statusColor = { SUCCESS: 'var(--green)', FAILURE: 'var(--red)', RUNNING: 'var(--yellow)' };
+  document.getElementById('jenkinsList').innerHTML = `
+    <table style="width:100%; border-collapse: collapse; font-size: 0.78rem;">
+      <thead>
+        <tr style="border-bottom: 1px solid var(--border);">
+          ${['Job','Build','Status','Duration','Last Run'].map(h =>
+            `<th style="text-align:left; padding: 6px 10px; color: var(--text-dim); font-weight:500; font-size:0.65rem; letter-spacing:0.1em; text-transform:uppercase;">${h}</th>`
+          ).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        ${JENKINS_JOBS.map(j => `
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 10px; font-family: var(--mono); color: var(--text-bright);">${j.name}</td>
+            <td style="padding: 10px; font-family: var(--mono); color: var(--text-dim);">${j.last}</td>
+            <td style="padding: 10px;">
+              <span style="color: ${statusColor[j.status] || 'var(--text-dim)'}; font-family: var(--mono); font-size: 0.7rem;">
+                ${j.status === 'SUCCESS' ? '✅' : j.status === 'FAILURE' ? '❌' : '⏳'} ${j.status}
+              </span>
+            </td>
+            <td style="padding: 10px; font-family: var(--mono); color: var(--text-dim); font-size: 0.7rem;">${j.duration}</td>
+            <td style="padding: 10px; color: var(--text-dim); font-size: 0.7rem;">${j.ago}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+// ── Message Feed ──────────────────────────────────────────────────────────────
+
+let msgCount = 0;
+
+function addFeedEntry(sender, recipient, type, detail) {
+  msgCount++;
+  document.getElementById('msgCount').textContent = `${msgCount} messages`;
+
+  const container = document.getElementById('feedContainer');
+  const now = new Date();
+  const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+
+  const el = document.createElement('div');
+  el.className = `feed-entry ${type}`;
+  el.innerHTML = `
+    <span class="feed-time">${ts}</span>
+    <span class="feed-type ${type}">${type}</span>
+    <span class="feed-route">${sender} → ${recipient}</span>
+    <span class="feed-detail">${detail}</span>
+  `;
+  container.insertBefore(el, container.firstChild);
+
+  // Keep last 50
+  while (container.children.length > 50) {
+    container.removeChild(container.lastChild);
+  }
+}
+
+// ── Timeline ──────────────────────────────────────────────────────────────────
+
+function renderTimeline(steps, activeIdx) {
+  document.getElementById('timeline').innerHTML = steps.map((s, i) => `
+    <div class="tl-step">
+      <div class="tl-left">
+        <div class="tl-dot ${i < activeIdx ? 'done' : i === activeIdx ? 'active' : 'pending'}">${i < activeIdx ? '✓' : s.icon}</div>
+        ${i < steps.length - 1 ? `<div class="tl-line ${i < activeIdx ? 'done' : ''}"></div>` : ''}
+      </div>
+      <div class="tl-content">
+        <div class="tl-title">${s.title}</div>
+        <div class="tl-desc">${s.desc}</div>
+        ${i < activeIdx ? `<div class="tl-time">${s.time}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+const DEFAULT_WORKFLOW = [
+  { icon: "💬", title: "Webex Agent receives query",  desc: "Parse customer message, fetch session history", time: "0ms" },
+  { icon: "🧠", title: "Orchestration classifies intent", desc: "Keyword + ML intent detection", time: "12ms" },
+  { icon: "🗄️", title: "Database Agent queried",     desc: "Fetch customer profile & logs", time: "28ms" },
+  { icon: "🐙", title: "GitHub Agent checks code",   desc: "Latest commit, lint status", time: "65ms" },
+  { icon: "🔧", title: "Jenkins log analysis",       desc: "Scan last 3 build logs", time: "112ms" },
+  { icon: "💬", title: "Response sent to customer",  desc: "Reply posted to Webex room", time: "154ms" },
+];
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+
+function addChatMessage(text, role) {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = `chat-msg ${role}`;
+  div.innerHTML = `
+    <div class="chat-avatar">${role === 'user' ? '👤' : '🤖'}</div>
+    <div class="chat-bubble">${text}</div>
+  `;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function addTypingIndicator() {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = 'chat-msg bot';
+  div.id = 'typing-indicator';
+  div.innerHTML = `
+    <div class="chat-avatar">🤖</div>
+    <div class="typing"><span></span><span></span><span></span></div>
+  `;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function removeTypingIndicator() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function getBotResponse(text) {
+  const t = text.toLowerCase();
+  if (t.includes('health') || t.includes('status') || t.includes('up')) return BOT_RESPONSES.health;
+  if (t.includes('error') || t.includes('fail') || t.includes('crash') || t.includes('debug')) return BOT_RESPONSES.error;
+  if (t.includes('deploy') || t.includes('release') || t.includes('push')) return BOT_RESPONSES.deploy;
+  if (t.includes('review') || t.includes('pr') || t.includes('code')) return BOT_RESPONSES.review;
+  if (t.includes('docker') || t.includes('container') || t.includes('image')) return BOT_RESPONSES.docker;
+  if (t.includes('help') || t.includes('what can')) return BOT_RESPONSES.help;
+  return BOT_RESPONSES.default;
+}
+
+async function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  addChatMessage(text, 'user');
+
+  // Simulate agent activation
+  simulateWorkflow(text);
+
+  const typing = addTypingIndicator();
+
+  const delay = 1000 + Math.random() * 1200;
+  setTimeout(() => {
+    removeTypingIndicator();
+    const reply = getBotResponse(text);
+    addChatMessage(reply, 'bot');
+  }, delay);
+}
+
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendChatMessage();
+});
+
+// ── Simulation ────────────────────────────────────────────────────────────────
+
+function setAgentStatus(idx, status) {
+  const el = document.getElementById(`agent-status-${idx}`);
+  const card = document.getElementById(`agent-${idx}`);
+  if (el) { el.className = `agent-status ${status}`; el.textContent = status; }
+  if (card) { card.className = `agent-card ${status === 'idle' ? '' : 'active'}`; card.style.setProperty('--agent-color', AGENTS[idx].color); }
+}
+
+function activateAgent(idx) {
+  setAgentStatus(idx, 'busy');
+  setTimeout(() => setAgentStatus(idx, 'idle'), 1500);
+}
+
+function simulateWorkflow(message) {
+  const steps = [...DEFAULT_WORKFLOW];
+  let activeIdx = 0;
+  renderTimeline(steps, activeIdx);
+
+  const AGENTS_INVOLVED = [1, 0, 2, 3, 4, 1]; // webex, orch, db, github, jenkins, webex
+  const FEED_MSGS = [
+    ['WebexAgent', 'OrchestrationAgent', 'query',   'customer query: "' + message.slice(0,40) + '"'],
+    ['OrchestrationAgent', 'DatabaseAgent',   'query',   'action: get_customer'],
+    ['DatabaseAgent', 'OrchestrationAgent',   'result',  'customer profile returned'],
+    ['OrchestrationAgent', 'GitHubAgent',     'task',    'action: get_recent_commits'],
+    ['GitHubAgent', 'OrchestrationAgent',     'result',  '5 commits returned'],
+    ['OrchestrationAgent', 'JenkinsAgent',    'query',   'action: analyse_logs'],
+    ['JenkinsAgent', 'OrchestrationAgent',    'result',  'log analysis complete'],
+    ['OrchestrationAgent', 'WebexAgent',      'result',  'reply composed'],
+  ];
+
+  let step = 0;
+
+  function tick() {
+    if (step >= FEED_MSGS.length) return;
+    const [s, r, t, d] = FEED_MSGS[step];
+    addFeedEntry(s, r, t, d);
+
+    const agentIdx = AGENTS_INVOLVED[Math.min(step, AGENTS_INVOLVED.length - 1)];
+    setAgentStatus(agentIdx, 'busy');
+    setTimeout(() => setAgentStatus(agentIdx, 'idle'), 600);
+
+    if (step < steps.length) {
+      activeIdx = step;
+      renderTimeline(steps, activeIdx);
+    }
+
+    step++;
+    if (step < FEED_MSGS.length) {
+      setTimeout(tick, 200 + Math.random() * 200);
+    } else {
+      setTimeout(() => renderTimeline(steps, steps.length), 400);
+    }
+  }
+
+  tick();
+}
+
+// ── Clock ─────────────────────────────────────────────────────────────────────
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')} UTC`;
+}
+
+// ── Auto-simulation ───────────────────────────────────────────────────────────
+
+const AUTO_MSGS = [
+  ['ConnectivityAgent', 'OrchestrationAgent', 'status',  'endpoint google: 42ms ✓'],
+  ['DatabaseAgent',     'WebexAgent',         'result',  'session history loaded (8 entries)'],
+  ['JenkinsAgent',      'OrchestrationAgent', 'result',  'build #143 queued'],
+  ['GitHubAgent',       'DatabaseAgent',      'task',    'action: update_config {"deploy": true}'],
+  ['TestAgent',         'OrchestrationAgent', 'result',  'docker ps: 4 containers healthy'],
+  ['ConnectivityAgent', 'OrchestrationAgent', 'status',  'endpoint api.github.com: 61ms ✓'],
+];
+
+let autoIdx = 0;
+
+function autoFeed() {
+  const [s, r, t, d] = AUTO_MSGS[autoIdx % AUTO_MSGS.length];
+  addFeedEntry(s, r, t, d);
+  autoIdx++;
+
+  const delay = 2500 + Math.random() * 3000;
+  setTimeout(autoFeed, delay);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+renderAgents();
+renderMetrics();
+renderIntentBars();
+renderEndpoints();
+renderJenkins();
+renderTimeline(DEFAULT_WORKFLOW, DEFAULT_WORKFLOW.length);
+setInterval(updateClock, 1000);
+updateClock();
+setTimeout(autoFeed, 1500);
+
+// Seed initial chat messages
+setTimeout(() => addChatMessage("Hi! I need help checking the status of our services.", 'user'), 400);
+setTimeout(() => addChatMessage(BOT_RESPONSES.health, 'bot'), 1200);
+setTimeout(() => addChatMessage("There's an error in the latest build. Can you investigate?", 'user'), 2000);
+setTimeout(() => addChatMessage(BOT_RESPONSES.error, 'bot'), 3000);
+</script>
+</body>
+</html>
